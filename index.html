@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Perfect Stack — Stack to the Sky!</title>
+<meta name="description" content="Stack blocks perfectly to build the tallest tower! Free browser game.">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  #game-container {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 420px;
+  }
+  #ui-top {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 12px 16px 8px;
+    z-index: 10;
+  }
+  #score-box, #best-box {
+    text-align: center;
+  }
+  #score-label, #best-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.4);
+    text-transform: uppercase;
+  }
+  #score-value {
+    font-size: 42px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1;
+    text-shadow: 0 0 20px rgba(255,255,255,0.3);
+    transition: transform 0.1s;
+  }
+  #score-value.pop {
+    transform: scale(1.3);
+  }
+  #best-value {
+    font-size: 28px;
+    font-weight: 700;
+    color: #ffd700;
+    line-height: 1;
+  }
+  canvas {
+    display: block;
+    cursor: pointer;
+  }
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 10, 26, 0.88);
+    z-index: 20;
+    transition: opacity 0.4s;
+  }
+  #overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .overlay-title {
+    font-size: 48px;
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 3px;
+    text-shadow: 0 0 30px rgba(130,200,255,0.6);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .overlay-sub {
+    font-size: 15px;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 1px;
+    margin-bottom: 32px;
+    text-align: center;
+    padding: 0 20px;
+  }
+  .overlay-score {
+    font-size: 28px;
+    font-weight: 700;
+    color: #82c8ff;
+    margin-bottom: 6px;
+  }
+  .overlay-best {
+    font-size: 15px;
+    color: #ffd700;
+    margin-bottom: 36px;
+  }
+  .btn {
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    border: none;
+    border-radius: 50px;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    padding: 16px 52px;
+    cursor: pointer;
+    text-transform: uppercase;
+    box-shadow: 0 6px 30px rgba(79,172,254,0.4);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .btn:active { transform: scale(0.96); box-shadow: 0 2px 12px rgba(79,172,254,0.3); }
+  #perfect-flash {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 32px;
+    font-weight: 900;
+    color: #ffd700;
+    text-shadow: 0 0 20px rgba(255,215,0,0.8);
+    letter-spacing: 3px;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 30;
+    text-transform: uppercase;
+  }
+  /* Ad banner placeholder */
+  #ad-banner {
+    width: 100%;
+    max-width: 420px;
+    height: 60px;
+    background: rgba(255,255,255,0.04);
+    border: 1px dashed rgba(255,255,255,0.12);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255,255,255,0.2);
+    font-size: 12px;
+    letter-spacing: 1px;
+    margin-top: 10px;
+  }
+  #combo-msg {
+    position: absolute;
+    right: 16px;
+    top: 80px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ff6b6b;
+    opacity: 0;
+    z-index: 30;
+    text-align: right;
+    pointer-events: none;
+  }
+  .tip {
+    font-size: 13px;
+    color: rgba(255,255,255,0.25);
+    text-align: center;
+    margin-top: 6px;
+    letter-spacing: 0.5px;
+  }
+</style>
+
+<!-- Google Analytics 4 (replace G-XXXXXXXXXX with your Measurement ID) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-XXXXXXXXXX');
+</script>
+<!-- Google AdSense (replace ca-pub-XXXXXXXXXXXXXXXX with your Publisher ID) -->
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="game-container">
+  <div id="ui-top">
+    <div id="score-box">
+      <div id="score-label">Score</div>
+      <div id="score-value">0</div>
+    </div>
+    <div id="best-box">
+      <div id="best-label">Best</div>
+      <div id="best-value">0</div>
+    </div>
+  </div>
+  <canvas id="canvas"></canvas>
+  <div id="overlay">
+    <div class="overlay-title" id="ol-title">Perfect<br>Stack</div>
+    <div class="overlay-sub" id="ol-sub">Tap to drop the block.<br>Stack perfectly for bonus points!</div>
+    <div class="overlay-score" id="ol-score" style="display:none"></div>
+    <div class="overlay-best" id="ol-best" style="display:none"></div>
+    <button class="btn" id="ol-btn">Play</button>
+  </div>
+  <div id="perfect-flash">Perfect!</div>
+  <div id="combo-msg" id="combo-msg"></div>
+</div>
+<div style="width:100%;max-width:420px;display:flex;align-items:center;justify-content:center;padding:8px 0 4px;">
+  <a href="https://ko-fi.com/perfectstack" target="_blank" rel="noopener"
+     style="background:#29abe0;color:#fff;border-radius:20px;font-size:13px;font-weight:700;padding:7px 18px;text-decoration:none;box-shadow:0 2px 10px rgba(41,171,224,0.4);">
+    &#x2615; Support on Ko-fi
+  </a>
+</div>
+<ins class="adsbygoogle"
+     style="display:block;width:100%;max-width:420px;height:60px;"
+     data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+     data-ad-slot="1234567890"
+     data-ad-format="horizontal"></ins>
+<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+<p class="tip">Tap / Click / Space to drop</p>
+
+<script>
+// ── Audio Engine ──────────────────────────────────────────────────
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let ctx;
+function ensureAudio() {
+  if (!ctx) ctx = new AudioCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+}
+function playTone(freq, type, vol, dur, attack=0.005, decay=0.1) {
+  if (!ctx) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, ctx.currentTime);
+  gain.gain.setValueAtTime(0, ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(vol, ctx.currentTime + attack);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+  osc.start(ctx.currentTime);
+  osc.stop(ctx.currentTime + dur + 0.05);
+}
+function sfxDrop() {
+  ensureAudio();
+  playTone(200 + score * 8, 'square', 0.12, 0.12);
+}
+function sfxPerfect() {
+  ensureAudio();
+  [523, 659, 784].forEach((f, i) => {
+    setTimeout(() => playTone(f, 'triangle', 0.15, 0.25), i * 80);
+  });
+}
+function sfxSlice() {
+  ensureAudio();
+  playTone(120, 'sawtooth', 0.18, 0.25);
+}
+function sfxGameOver() {
+  ensureAudio();
+  [300, 200, 150].forEach((f, i) => {
+    setTimeout(() => playTone(f, 'square', 0.1, 0.3), i * 120);
+  });
+}
+
+// ── Canvas Setup ──────────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const c = canvas.getContext('2d');
+const GAME_W = Math.min(window.innerWidth, 420);
+const GAME_H = Math.min(window.innerHeight - 180, 520);
+canvas.width = GAME_W;
+canvas.height = GAME_H;
+
+// ── Palette ───────────────────────────────────────────────────────
+const PALETTES = [
+  ['#4facfe','#00f2fe','#43e97b','#38f9d7'],
+  ['#fa709a','#fee140','#a18cd1','#fbc2eb'],
+  ['#f093fb','#f5576c','#4facfe','#00f2fe'],
+  ['#43e97b','#38f9d7','#4facfe','#00f2fe'],
+  ['#ffecd2','#fcb69f','#a1c4fd','#c2e9fb'],
+  ['#d4fc79','#96e6a1','#84fab0','#8fd3f4'],
+];
+let paletteIdx = 0;
+function getColor(level) {
+  const p = PALETTES[paletteIdx % PALETTES.length];
+  return p[level % p.length];
+}
+
+// ── Game State ────────────────────────────────────────────────────
+const BLOCK_H = 22;
+const INIT_W  = Math.round(GAME_W * 0.55);
+const STACK_VISIBLE = Math.floor((GAME_H - 80) / BLOCK_H);
+const PERFECT_THRESH = 4;
+
+let score, best, stack, moving, gameState, scrollOffset, perfectStreak, paused;
+
+function initGame() {
+  score = 0; perfectStreak = 0; paletteIdx = 0;
+  updateScore(0);
+
+  // Base block
+  const baseW = INIT_W;
+  const baseX = (GAME_W - baseW) / 2;
+  stack = [{ x: baseX, w: baseW, level: 0 }];
+  scrollOffset = 0;
+
+  spawnMoving();
+  gameState = 'playing';
+}
+
+function spawnMoving() {
+  const prev = stack[stack.length - 1];
+  const speed = 1.8 + Math.min(score * 0.04, 5);
+  const dir = (Math.random() < 0.5) ? 1 : -1;
+  moving = {
+    x: dir > 0 ? -prev.w : GAME_W,
+    w: prev.w,
+    level: stack.length,
+    speed: speed * dir,
+    color: getColor(stack.length)
+  };
+}
+
+function drop() {
+  if (gameState !== 'playing') return;
+  ensureAudio();
+
+  const prev = stack[stack.length - 1];
+  const overlapStart = Math.max(moving.x, prev.x);
+  const overlapEnd   = Math.min(moving.x + moving.w, prev.x + prev.w);
+  const overlapW     = overlapEnd - overlapStart;
+
+  if (overlapW <= 0) {
+    // Missed completely
+    gameState = 'over';
+    sfxGameOver();
+    showGameOver();
+    return;
+  }
+
+  const diff = Math.abs(moving.x - prev.x);
+  const isPerfect = diff <= PERFECT_THRESH;
+
+  if (isPerfect) {
+    // Snap perfect
+    stack.push({ x: prev.x, w: prev.w, level: stack.length });
+    perfectStreak++;
+    sfxPerfect();
+    showPerfect();
+    score += 10 + perfectStreak * 5;
+  } else {
+    stack.push({ x: overlapStart, w: overlapW, level: stack.length });
+    perfectStreak = 0;
+    sfxDrop();
+    spawnFallingChunk(moving.x, prev.x, moving.w, prev.w, overlapStart, overlapW, stack.length - 1);
+    score += 10;
+  }
+
+  if (stack.length > STACK_VISIBLE) {
+    scrollOffset++;
+  }
+
+  if (stack.length % 10 === 0) paletteIdx++;
+
+  updateScore(score);
+  if (score > best) {
+    best = score;
+    localStorage.setItem('ps_best', best);
+    document.getElementById('best-value').textContent = best;
+  }
+
+  // Pop animation
+  const sv = document.getElementById('score-value');
+  sv.classList.remove('pop');
+  void sv.offsetWidth;
+  sv.classList.add('pop');
+  setTimeout(() => sv.classList.remove('pop'), 150);
+
+  spawnMoving();
+}
+
+// ── Falling Chunks ────────────────────────────────────────────────
+let fallingChunks = [];
+function spawnFallingChunk(mx, px, mw, pw, overlapX, overlapW, lvl) {
+  sfxSlice();
+  // Left excess
+  if (mx < px) {
+    fallingChunks.push({ x: mx, y: blockY(lvl), w: px - mx, vy: 1, vx: -1.5, color: getColor(lvl), alpha: 1 });
+  }
+  // Right excess
+  const rightEdgeM = mx + mw, rightEdgeP = px + pw;
+  if (rightEdgeM > rightEdgeP) {
+    fallingChunks.push({ x: rightEdgeP, y: blockY(lvl), w: rightEdgeM - rightEdgeP, vy: 1, vx: 1.5, color: getColor(lvl), alpha: 1 });
+  }
+}
+
+// ── Score Display ─────────────────────────────────────────────────
+function updateScore(v) {
+  document.getElementById('score-value').textContent = v;
+}
+
+// ── Perfect Flash ─────────────────────────────────────────────────
+let perfectTimeout;
+function showPerfect() {
+  const el = document.getElementById('perfect-flash');
+  el.style.opacity = '1';
+  el.style.transform = 'translate(-50%, -50%) scale(1.2)';
+  el.style.transition = 'none';
+  clearTimeout(perfectTimeout);
+  perfectTimeout = setTimeout(() => {
+    el.style.transition = 'opacity 0.6s, transform 0.6s';
+    el.style.opacity = '0';
+    el.style.transform = 'translate(-50%, -65%) scale(0.9)';
+  }, 400);
+}
+
+// ── Game Over Overlay ─────────────────────────────────────────────
+function showGameOver() {
+  document.getElementById('ol-title').textContent = 'Game Over';
+  document.getElementById('ol-sub').textContent = '';
+  const os = document.getElementById('ol-score');
+  os.style.display = 'block';
+  os.textContent = 'Score: ' + score;
+  const ob = document.getElementById('ol-best');
+  ob.style.display = 'block';
+  ob.textContent = '🏆 Best: ' + best;
+  document.getElementById('ol-btn').textContent = 'Play Again';
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+// ── Block Y Position ───────────────────────────────────────────────
+function blockY(level) {
+  const bottom = GAME_H - BLOCK_H;
+  return bottom - (level - scrollOffset) * BLOCK_H;
+}
+
+// ── Draw ───────────────────────────────────────────────────────────
+const BG_TOP    = '#0a0a1a';
+const BG_BOT    = '#111130';
+
+function draw() {
+  // Background gradient
+  const grad = c.createLinearGradient(0, 0, 0, GAME_H);
+  grad.addColorStop(0, BG_TOP);
+  grad.addColorStop(1, BG_BOT);
+  c.fillStyle = grad;
+  c.fillRect(0, 0, GAME_W, GAME_H);
+
+  // Grid lines (subtle)
+  c.strokeStyle = 'rgba(255,255,255,0.025)';
+  c.lineWidth = 1;
+  for (let x = 0; x < GAME_W; x += 40) {
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x, GAME_H); c.stroke();
+  }
+
+  if (gameState === 'playing') {
+    // Draw stacked blocks
+    stack.forEach((b, i) => {
+      const y = blockY(i);
+      if (y < -BLOCK_H || y > GAME_H) return;
+      drawBlock(b.x, y, b.w, BLOCK_H, getColor(i));
+    });
+
+    // Draw moving block
+    const my = blockY(stack.length);
+    drawBlock(moving.x, my, moving.w, BLOCK_H, moving.color);
+
+    // Draw target guide lines (subtle)
+    const prev = stack[stack.length - 1];
+    c.strokeStyle = 'rgba(255,255,255,0.06)';
+    c.setLineDash([4, 6]);
+    c.lineWidth = 1;
+    c.beginPath(); c.moveTo(prev.x, 0); c.lineTo(prev.x, GAME_H); c.stroke();
+    c.beginPath(); c.moveTo(prev.x + prev.w, 0); c.lineTo(prev.x + prev.w, GAME_H); c.stroke();
+    c.setLineDash([]);
+  }
+
+  // Falling chunks
+  fallingChunks.forEach(ch => {
+    c.globalAlpha = ch.alpha;
+    drawBlock(ch.x, ch.y, ch.w, BLOCK_H, ch.color);
+    c.globalAlpha = 1;
+  });
+
+  // Height counter (right side)
+  if (gameState === 'playing' && stack.length > 1) {
+    c.fillStyle = 'rgba(255,255,255,0.25)';
+    c.font = 'bold 13px Segoe UI';
+    c.textAlign = 'right';
+    c.fillText('Lv ' + (stack.length - 1), GAME_W - 12, GAME_H - 8);
+  }
+}
+
+function drawBlock(x, y, w, h, color) {
+  const r = 4;
+  // Shadow
+  c.fillStyle = 'rgba(0,0,0,0.3)';
+  c.beginPath();
+  roundRect(c, x + 2, y + 4, w, h, r);
+  c.fill();
+
+  // Main fill
+  const grad = c.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, lighten(color, 30));
+  grad.addColorStop(1, color);
+  c.fillStyle = grad;
+  c.beginPath();
+  roundRect(c, x, y, w, h, r);
+  c.fill();
+
+  // Shine
+  c.fillStyle = 'rgba(255,255,255,0.18)';
+  c.beginPath();
+  roundRect(c, x + 3, y + 2, Math.max(w - 6, 0), h * 0.45, r);
+  c.fill();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  if (w < 2 * r) r = w / 2;
+  if (h < 2 * r) r = h / 2;
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function lighten(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, (n >> 16) + amt);
+  const g = Math.min(255, ((n >> 8) & 0xff) + amt);
+  const b = Math.min(255, (n & 0xff) + amt);
+  return '#' + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
+}
+
+// ── Game Loop ──────────────────────────────────────────────────────
+let lastTime = 0;
+function loop(ts) {
+  const dt = Math.min((ts - lastTime) / 16.67, 3);
+  lastTime = ts;
+
+  if (gameState === 'playing') {
+    // Move block
+    moving.x += moving.speed * dt;
+    // Bounce off edges
+    if (moving.x + moving.w > GAME_W + moving.w * 0.5) {
+      moving.speed = -Math.abs(moving.speed);
+    }
+    if (moving.x < -moving.w * 0.5) {
+      moving.speed = Math.abs(moving.speed);
+    }
+
+    // Update falling chunks
+    fallingChunks.forEach(ch => {
+      ch.vy += 0.4 * dt;
+      ch.y  += ch.vy * dt;
+      ch.x  += ch.vx * dt;
+      ch.alpha -= 0.025 * dt;
+    });
+    fallingChunks = fallingChunks.filter(ch => ch.alpha > 0 && ch.y < GAME_H + 60);
+  }
+
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// ── Input ──────────────────────────────────────────────────────────
+function handleInput(e) {
+  e.preventDefault();
+  ensureAudio();
+  if (gameState === 'playing') drop();
+}
+canvas.addEventListener('click', handleInput);
+canvas.addEventListener('touchend', handleInput, { passive: false });
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'Enter') {
+    e.preventDefault();
+    ensureAudio();
+    if (gameState === 'playing') drop();
+  }
+});
+
+document.getElementById('ol-btn').addEventListener('click', () => {
+  ensureAudio();
+  document.getElementById('overlay').classList.add('hidden');
+  initGame();
+});
+document.getElementById('ol-btn').addEventListener('touchend', e => {
+  e.preventDefault();
+  ensureAudio();
+  document.getElementById('overlay').classList.add('hidden');
+  initGame();
+});
+
+// ── Init ───────────────────────────────────────────────────────────
+best = parseInt(localStorage.getItem('ps_best') || '0');
+document.getElementById('best-value').textContent = best;
+gameState = 'start';
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
